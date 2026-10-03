@@ -63,6 +63,7 @@ class AODVNetwork {
 
     //self routing info
     private final AODVRoute self;
+    private String nickname = "User";
 
     //key is address, value is route
     private final Map<Short, AODVRoute> routeTable;
@@ -75,6 +76,7 @@ class AODVNetwork {
 
     //key is address, value is endpointId
     private final Map<Short, String> neighborAddressToId;
+    private final Map<String, String> endpointNicknames;
 
     //lock to synchronize threads when modifying route tables
     private final Object routeTableLock = new Object();
@@ -121,6 +123,7 @@ class AODVNetwork {
         this.ccNeighborsTable = Collections.synchronizedMap(new HashMap<String, AODVRoute>());
         this.udpNeighborsTable = Collections.synchronizedMap(new HashMap<Short, AODVRoute>());
         this.neighborAddressToId = Collections.synchronizedMap(new HashMap<Short, String>());
+        this.endpointNicknames = Collections.synchronizedMap(new HashMap<String, String>());
         this.dataTxQueue = new LinkedBlockingQueue<>();
         this.udpTxQueue = new LinkedBlockingQueue<>();
         this.handleAODVQueue = new LinkedBlockingQueue<>();
@@ -355,10 +358,10 @@ class AODVNetwork {
     void startAdvertising() {
         //Advertising may fail. To keep this demo simple, we don't handle failures.
         connectionsClient.startAdvertising(
-                String.valueOf(self.address), TAG, connectionLifecycleCallback,
+                nickname, TAG, connectionLifecycleCallback,
                 new AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         );
-        Log.d(TAG, "startAdvertising: started advertising");
+        Log.d(TAG, "startAdvertising: started advertising as " + nickname);
     }
 
     void stopAdvertising() {
@@ -372,6 +375,24 @@ class AODVNetwork {
         Log.d(TAG, "setName: set address to " + address);
     }
 
+    void setNickname(String nick) {
+        if (nick == null || nick.trim().isEmpty()) {
+            this.nickname = "User_" + self.address;
+        } else {
+            this.nickname = nick.trim();
+        }
+        this.self.nickname = this.nickname;
+    }
+
+    void refreshAdvertising() {
+        stopAdvertising();
+        startAdvertising();
+    }
+
+    String getNickname() {
+        return nickname;
+    }
+
     short getAddress() {
         return self.address;
     }
@@ -380,6 +401,52 @@ class AODVNetwork {
         synchronized (routeTableLock) {
             return 1 + ccNeighborsTable.size() + udpNeighborsTable.size();
         }
+    }
+
+    public ArrayList<String> getDiscoveredUsers() {
+        synchronized (routeTableLock) {
+            ArrayList<String> discoveredUsers = new ArrayList<>();
+            for (AODVRoute route : ccNeighborsTable.values()) {
+                if (route != null) {
+                    String label = route.nickname != null && !route.nickname.trim().isEmpty()
+                            ? route.nickname
+                            : (route.address != 0 ? "User " + route.address : "User " + route.id);
+                    if (!discoveredUsers.contains(label)) {
+                        discoveredUsers.add(label);
+                    }
+                }
+            }
+            for (AODVRoute route : udpNeighborsTable.values()) {
+                if (route != null && route.address != 0) {
+                    String label = route.nickname != null && !route.nickname.trim().isEmpty()
+                            ? route.nickname
+                            : "MK6 " + route.address;
+                    if (!discoveredUsers.contains(label)) {
+                        discoveredUsers.add(label);
+                    }
+                }
+            }
+            return discoveredUsers;
+        }
+    }
+
+    public short findAddressByNickname(String nickname) {
+        if (nickname == null || nickname.trim().isEmpty()) {
+            return 0;
+        }
+        synchronized (routeTableLock) {
+            for (AODVRoute route : ccNeighborsTable.values()) {
+                if (route != null && nickname.equals(route.nickname)) {
+                    return route.address;
+                }
+            }
+            for (AODVRoute route : udpNeighborsTable.values()) {
+                if (route != null && nickname.equals(route.nickname)) {
+                    return route.address;
+                }
+            }
+        }
+        return 0;
     }
 
     private AODVRoute getRouteByAddress(short address) {
@@ -928,6 +995,7 @@ class AODVNetwork {
         String id;
         short nextHopAddr;
         String nextHopId; //for routing control
+        String nickname;
         short seqNum;
         short bcastSeqNum;
         byte hopCnt;
@@ -939,6 +1007,7 @@ class AODVNetwork {
             this.id = null;
             this.nextHopAddr = 0;
             this.nextHopId = null;
+            this.nickname = null;
             this.seqNum = 0;
             this.bcastSeqNum = 0;
             this.hopCnt = 0;
@@ -1016,6 +1085,18 @@ class AODVNetwork {
         Log.d(TAG, "updateLastMessageRx: " + display);
     }
 
+    private String getPreferredDisplayName(short address, String fallback) {
+        String label = fallback;
+        for (Map.Entry<String, String> entry : endpointNicknames.entrySet()) {
+            AODVRoute route = ccNeighborsTable.get(entry.getKey());
+            if (route != null && route.address == address && entry.getValue() != null) {
+                label = entry.getValue();
+                break;
+            }
+        }
+        return label == null || label.trim().isEmpty() ? "User " + address : label;
+    }
+
     private final EndpointDiscoveryCallback endpointDiscoveryCallback = new EndpointDiscoveryCallback()
     {
         /**
@@ -1033,9 +1114,10 @@ class AODVNetwork {
          */
         @Override
         public void onEndpointFound(@NonNull final String endpointId, @NonNull final DiscoveredEndpointInfo info) {
+            endpointNicknames.put(endpointId, info.getEndpointName());
             if (!ccNeighborsTable.containsKey(endpointId)) {
-                Log.d(TAG, "onEndpointFound: Connecting to " + endpointId);
-                connectionsClient.requestConnection(String.valueOf(self.address),
+                Log.d(TAG, "onEndpointFound: Connecting to " + endpointId + " as " + info.getEndpointName());
+                connectionsClient.requestConnection(nickname,
                                                     endpointId,
                                                     connectionLifecycleCallback
                 ).addOnFailureListener(new OnFailureListener() {
@@ -1051,7 +1133,7 @@ class AODVNetwork {
                             //temporary solution to reduce the frequency of collisions
                             if (new Random().nextInt() % 2 == 0) {
                                 Log.d(TAG, "onEndpointFound: Sending another connection request.");
-                                connectionsClient.requestConnection(String.valueOf(self.address),
+                                connectionsClient.requestConnection(nickname,
                                         endpointId, connectionLifecycleCallback);
                             }
                         }
@@ -1079,9 +1161,9 @@ class AODVNetwork {
         @Override
         public void onConnectionInitiated(@NonNull String endpointId, @NonNull ConnectionInfo connectionInfo) {
             if (!ccNeighborsTable.containsKey(endpointId)) {
-                Log.d(TAG, "onConnectionInitiated: Accepting connection");
+                endpointNicknames.put(endpointId, connectionInfo.getEndpointName());
+                Log.d(TAG, "onConnectionInitiated: Accepting connection from " + connectionInfo.getEndpointName());
                 connectionsClient.acceptConnection(endpointId, payloadCallback);
-                //connectionInfo.getEndpointName(); //this could reduce need for some address fields / hello messages
             } else {
                 Log.d(TAG, "onConnectionInitiated: Invalid endpoint");
             }
@@ -1102,13 +1184,13 @@ class AODVNetwork {
                 synchronized (routeTableLock) {
                     if (ccNeighborsTable.containsKey(endpointId)) {
                         Log.i(TAG, "onConnectionResult: Neighbor already connected: " + endpointId);
-                        //connectionsClient.disconnectFromEndpoint(endpointId);
                     } else if (ccNeighborsTable.size() < MAX_NEIGHBORS) {
                         AODVRoute newNeighbor = new AODVRoute();
                         newNeighbor.id = endpointId;
                         newNeighbor.nextHopId = endpointId;
+                        newNeighbor.nickname = endpointNicknames.get(endpointId);
                         ccNeighborsTable.put(endpointId, newNeighbor);
-                        Log.d(TAG, "onConnectionResult: Neighbor added: " + endpointId);
+                        Log.d(TAG, "onConnectionResult: Neighbor added: " + endpointId + " (" + newNeighbor.nickname + ")");
                         updateDevicesConnected();
                     } else {
                         Log.d(TAG, "onConnectionResult: Too many neighbors: " + endpointId);
@@ -1116,7 +1198,7 @@ class AODVNetwork {
                 }
             } else {
                 Log.i(TAG, "onConnectionResult: Connection failed, retrying: " + endpointId);
-                connectionsClient.requestConnection(String.valueOf(self.address), endpointId, connectionLifecycleCallback);
+                connectionsClient.requestConnection(nickname, endpointId, connectionLifecycleCallback);
             }
         }
 
