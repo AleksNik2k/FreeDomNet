@@ -29,6 +29,9 @@ public final class ManetService extends Service {
     static final String EXTRA_NOTIFICATION_ID = "notification_id";
     static final String ACTION_CHAT_CHANGED =
             "freedomnet.action.CHAT_CHANGED";
+    static final String ACTION_NETWORK_STATUS =
+            "freedomnet.action.NETWORK_STATUS";
+    static final String EXTRA_NETWORK_STATUS = "network_status";
 
     private static final String CHANNEL_MANET = "manet_core";
     private static final String CHANNEL_MESSAGES = "manet_messages";
@@ -150,7 +153,9 @@ public final class ManetService extends Service {
 
                     @Override
                     public void onNetworkError(String message) {
-                        // Errors remain local and are surfaced in the foreground status.
+                        Intent status = new Intent(ACTION_NETWORK_STATUS);
+                        status.putExtra(EXTRA_NETWORK_STATUS, message);
+                        sendBroadcast(status);
                     }
 
                     @Override

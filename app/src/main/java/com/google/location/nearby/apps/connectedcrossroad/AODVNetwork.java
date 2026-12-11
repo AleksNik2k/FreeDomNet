@@ -1,6 +1,8 @@
 package com.google.location.nearby.apps.connectedcrossroad;
 
 import android.util.Log;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.NonNull;
 
@@ -75,6 +77,23 @@ class AODVNetwork {
     private String nickname = "User";
     private volatile boolean searching;
     private volatile boolean running;
+    private volatile boolean advertisingStarted;
+    private final Handler networkHandler = new Handler(Looper.getMainLooper());
+    private final Runnable reconnectRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) {
+                return;
+            }
+            if (!searching) {
+                startDiscovery();
+            }
+            if (!advertisingStarted) {
+                startAdvertising();
+            }
+            networkHandler.postDelayed(this, 5_000L);
+        }
+    };
 
     private final Thread helloThread;
     private final Thread dataThread;
@@ -165,6 +184,8 @@ class AODVNetwork {
         dataThread.start();
         expiryThread.start();
         handlerThread.start();
+        networkHandler.removeCallbacks(reconnectRunnable);
+        networkHandler.postDelayed(reconnectRunnable, 5_000L);
         listener.onPeersChanged();
     }
 
@@ -173,6 +194,7 @@ class AODVNetwork {
             return;
         }
         running = false;
+        networkHandler.removeCallbacks(reconnectRunnable);
         helloThread.interrupt();
         dataThread.interrupt();
         expiryThread.interrupt();
@@ -228,6 +250,9 @@ class AODVNetwork {
         searching = true;
         connectionsClient.startDiscovery(TAG, endpointDiscoveryCallback,
                 new DiscoveryOptions.Builder().setStrategy(STRATEGY).build())
+                .addOnSuccessListener(result -> {
+                    listener.onNetworkError("Discovery active");
+                })
                 .addOnFailureListener(error -> {
                     searching = false;
                     listener.onNetworkError("Discovery: " + error.getMessage());
@@ -247,11 +272,18 @@ class AODVNetwork {
         }
         connectionsClient.startAdvertising(nickname, TAG, connectionLifecycleCallback,
                 new AdvertisingOptions.Builder().setStrategy(STRATEGY).build())
+                .addOnSuccessListener(result ->
+                        advertisingStarted = true)
                 .addOnFailureListener(error ->
-                        listener.onNetworkError("Advertising: " + error.getMessage()));
+                        {
+                            advertisingStarted = false;
+                            listener.onNetworkError(
+                                    "Advertising: " + error.getMessage());
+                        });
     }
 
     void stopAdvertising() {
+        advertisingStarted = false;
         connectionsClient.stopAdvertising();
     }
 
@@ -855,6 +887,15 @@ class AODVNetwork {
                                     .addOnFailureListener(error -> {
                                         listener.onNetworkError(
                                                 "Connection request: " + error.getMessage());
+                                        networkHandler.postDelayed(() -> {
+                                            if (running
+                                                    && !neighbors.containsKey(endpointId)
+                                                    && neighbors.size() < MAX_NEIGHBORS) {
+                                                connectionsClient.requestConnection(
+                                                        nickname, endpointId,
+                                                        connectionLifecycleCallback);
+                                            }
+                                        }, 1_500L);
                                     });
                         }
                     }
@@ -880,6 +921,15 @@ class AODVNetwork {
                                                ConnectionResolution result) {
                     if (!result.getStatus().isSuccess()) {
                         listener.onNetworkError("Nearby connection failed");
+                        networkHandler.postDelayed(() -> {
+                            if (running
+                                    && !neighbors.containsKey(endpointId)
+                                    && neighbors.size() < MAX_NEIGHBORS) {
+                                connectionsClient.requestConnection(
+                                        nickname, endpointId,
+                                        connectionLifecycleCallback);
+                            }
+                        }, 1_500L);
                         return;
                     }
                     synchronized (routeLock) {

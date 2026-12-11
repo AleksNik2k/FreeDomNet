@@ -106,6 +106,16 @@ public class MainActivity extends AppCompatActivity {
             refreshConversation();
         }
     };
+    private final BroadcastReceiver networkStatusReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String status = intent.getStringExtra(
+                    ManetService.EXTRA_NETWORK_STATUS);
+            if (status != null && networkStatus != null) {
+                networkStatus.setText(status);
+            }
+        }
+    };
     private EditText statusInput;
     private TextView statusSummary;
 
@@ -169,11 +179,16 @@ public class MainActivity extends AppCompatActivity {
         super.onStart();
         IntentFilter chatFilter =
                 new IntentFilter(ManetService.ACTION_CHAT_CHANGED);
+        IntentFilter networkFilter =
+                new IntentFilter(ManetService.ACTION_NETWORK_STATUS);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(chatChangedReceiver, chatFilter,
                     Context.RECEIVER_NOT_EXPORTED);
+            registerReceiver(networkStatusReceiver, networkFilter,
+                    Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(chatChangedReceiver, chatFilter);
+            registerReceiver(networkStatusReceiver, networkFilter);
         }
         String[] permissions = getRequiredPermissions();
         if (hasPermissions(this, permissions)) {
@@ -199,6 +214,10 @@ public class MainActivity extends AppCompatActivity {
         uiHandler.removeCallbacks(refreshRunnable);
         try {
             unregisterReceiver(chatChangedReceiver);
+        } catch (IllegalArgumentException ignored) {
+        }
+        try {
+            unregisterReceiver(networkStatusReceiver);
         } catch (IllegalArgumentException ignored) {
         }
         super.onStop();
