@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#6750A4</color>
-    <color name="colorPrimaryDark">#4F378B</color>
+    <color name="colorPrimary">#075E54</color>
+    <color name="colorPrimaryDark">#064D44</color>
 
-    <color name="md_theme_primary">#6750A4</color>
+    <color name="md_theme_primary">#075E54</color>
     <color name="md_theme_onPrimary">#FFFFFF</color>
-    <color name="md_theme_primaryContainer">#EADDFF</color>
-    <color name="md_theme_onPrimaryContainer">#21005D</color>
-    <color name="md_theme_secondary">#625B71</color>
+    <color name="md_theme_primaryContainer">#DCF8C6</color>
+    <color name="md_theme_onPrimaryContainer">#075E54</color>
+    <color name="md_theme_secondary">#25D366</color>
     <color name="md_theme_onSecondary">#FFFFFF</color>
-    <color name="md_theme_secondaryContainer">#E8DEF8</color>
-    <color name="md_theme_onSecondaryContainer">#1D192B</color>
-    <color name="md_theme_surface">#FFFBFE</color>
+    <color name="md_theme_secondaryContainer">#D9FDD3</color>
+    <color name="md_theme_onSecondaryContainer">#075E54</color>
+    <color name="md_theme_surface">#FFFFFF</color>
+    <color name="md_theme_surfaceVariant">#F0F2F5</color>
     <color name="md_theme_onSurface">#1D1B20</color>
     <color name="md_theme_onSurfaceVariant">#49454F</color>
-    <color name="md_theme_background">#FFFBFE</color>
+    <color name="md_theme_background">#FFFFFF</color>
     <color name="md_theme_onBackground">#1D1B20</color>
     <color name="disabled">#42000000</color>
+    <color name="chat_background">#EFE7DE</color>
+    <color name="divider">#E7E7E7</color>
+    <color name="outgoing_bubble">#D9FDD3</color>
+    <color name="incoming_bubble">#FFFFFF</color>
 </resources>

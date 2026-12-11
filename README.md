@@ -1,33 +1,40 @@
-# Connected Crossroad
+# FreeDomNet
 
-Connected Crossroad is an Android application that utilizes Google's Nearby Connections API
-to implement Ad Hoc On-Demand Distance Vector (AODV) routing to establish a Mobile Ad Hoc Network
-(MANET). The application can also integrate non-Android devices into the MANET via UDP.
+FreeDomNet is an Android MANET messenger with a WhatsApp-inspired interface. It combines Google's
+Nearby Connections, an AODV route discovery implementation, end-to-end encrypted messages, and
+encrypted local message history.
 
-### Using the Application
+## Features
 
-This application must run on a physical Android device, as it uses networking features which
-cannot be emulated. Once the application has started the user must input an "address" for the
-device, which must be a number. After the user clicks the button to set the address, the discovery
-process of the routing protocol is initiated. The user can then send a message to another device
-in the network by inputting the address of the device to send to and the message to transfer, and
-then clicking the send message button. It is useful to view the application logs in Logcat to
-understand what the app is doing.
+- Mobile ad hoc routing through Nearby Connections and AODV
+- Direct peer chat and automatic route discovery
+- Multihop delivery: intermediate nodes relay packets without accessing message plaintext
+- Voice and video calls are intentionally not supported
+- End-to-end encryption with ECDH and AES-GCM
+- Delivery acknowledgements and automatic message retry
+- Encrypted local SQLite message history
+- WhatsApp-style chat list, search, bubbles, profile panel, and delivery states
+- WhatsApp-style chat tabs, pinned/favorite/archive chats, reply/edit/delete actions
+- Automatic 9-digit account UID assignment
+- Password-protected profile export and import for account recovery
+- Automatic MANET-address migration while preserving UID chat history
+- Foreground MANET service keeps discovery and routing active while the app is closed
+- Local Android notifications with in-notification quick replies
+- 24-hour decentralized statuses distributed through the MANET
+- Typing indicators, message reactions, text/media attachments
+- Automatic local profile and chat-history backup
 
-### AODV Routing
+## Running
 
-Details about the AODV routing algorithm can be found in
-[RFC 3561](https://tools.ietf.org/html/rfc3561).
+Run the app on physical Android devices. Wi-Fi/Bluetooth discovery and location-adjacent permissions
+are not reliably available in an emulator. Grant Bluetooth, nearby devices, Wi-Fi, and location
+permissions when requested.
 
-### Non-Android Device Connections
+Open the menu to set a nickname or enter another device's numeric MANET address. The app generates
+a persistent address automatically on first launch.
 
-An example of another AODV application that targeted a non-Android device, but connected with
-Androids in this application via UDP is
-[AODV](https://github.com/fdfea/aodv).
+## MANET Routing
 
-### Future Development
-
-This application is in active development at the University of Virginia as part of the "Exploring
-Mobile Ad Hoc Networks (MANETs) to Enable Connected Transportation Services" research being
-conducted in
-[Dr. Haiying Shen's Pervasive Communications Laboratory](https://www.cs.virginia.edu/~hs6ms/research.htm).
+The routing implementation follows the AODV concepts described in
+[RFC 3561](https://tools.ietf.org/html/rfc3561): route requests, route replies, route expiry,
+RERR packets, neighbor discovery, and queued payloads while a route is established.
